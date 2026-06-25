@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cosmos — NASA Space Explorer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --navy:   #0B0F1A;
+      --navy2:  #111827;
+      --card:   #151C2E;
+      --border: #1E2A42;
+      --purple: #6C3FC5;
+      --purple-glow: rgba(108,63,197,0.35);
+      --teal:   #2DD4BF;
+      --white:  #F0EEF8;
+      --muted:  #8A8FA8;
+      --error:  #F87171;
+      --font-display: 'Space Grotesk', sans-serif;
+      --font-body:    'Inter', sans-serif;
+    }
+
+    body {
+      background: var(--navy);
+      color: var(--white);
+      font-family: var(--font-body);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Star-field canvas ── */
+    #stars {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    }
+
+    /* ── Layout ── */
+    .shell {
+      position: relative; z-index: 1;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 24px 80px;
+    }
+
+    /* ── Header ── */
+    header {
+      padding: 64px 0 48px;
+      text-align: center;
+    }
+    .eyebrow {
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--teal);
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-family: var(--font-display);
+      font-size: clamp(2.4rem, 6vw, 4rem);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, var(--white) 40%, var(--teal) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 16px;
+    }
+    .subtitle {
+      font-size: 1rem;
+      color: var(--muted);
+      font-weight: 300;
+      max-width: 480px;
+      margin: 0 auto 40px;
+      line-height: 1.6;
+    }
+
+    /* ── Controls ── */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      margin-bottom: 48px;
+    }
+    .search-wrap {
+      position: relative;
+      flex: 1 1 280px;
+      max-width: 380px;
+    }
+    .search-icon {
+      position: absolute;
+      left: 14px; top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 12px 16px 12px 42px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--white);
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    input[type="text"]:focus {
+      border-color: var(--purple);
+      box-shadow: 0 0 0 3px var(--purple-glow);
+    }
+    input[type="text"]::placeholder { color: var(--muted); }
+
+    select {
+      padding: 12px 40px 12px 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--white);
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      outline: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238A8FA8' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      cursor: pointer;
+      transition: border-color 0.2s;
+      min-width: 160px;
+    }
+    select:focus { border-color: var(--purple); }
+
+    .btn-fetch {
+      padding: 12px 24px;
+      background: var(--purple);
+      color: var(--white);
+      border: none;
+      border-radius: 10px;
+      font-family: var(--font-display);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
+      white-space: nowrap;
+    }
+    .btn-fetch:hover { background: #7d50d8; box-shadow: 0 0 20px var(--purple-glow); }
+    .btn-fetch:active { transform: scale(0.97); }
+    .btn-fetch:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Stats bar ── */
+    .stats-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+      margin-bottom: 24px;
+      min-height: 24px;
+    }
+    .results-count {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 400;
+    }
+    .results-count span { color: var(--teal); font-weight: 500; }
+
+    /* ── Loading ── */
+    .loading {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      padding: 80px 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .orbit {
+      width: 48px; height: 48px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      border-top-color: var(--teal);
+      border-right-color: var(--purple);
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Error ── */
+    .error-state {
+      text-align: center;
+      padding: 60px 0;
+    }
+    .error-icon { font-size: 2.5rem; margin-bottom: 16px; }
+    .error-state h3 {
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      color: var(--error);
+      margin-bottom: 8px;
+    }
+    .error-state p { color: var(--muted); font-size: 0.9rem; }
+
+    /* ── Empty ── */
+    .empty-state {
+      text-align: center;
+      padding: 80px 0;
+      color: var(--muted);
+    }
+    .empty-state .big { font-size: 3rem; margin-bottom: 16px; }
+    .empty-state h3 {
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      color: var(--white);
+      margin-bottom: 8px;
+    }
+    .empty-state p { font-size: 0.875rem; }
+
+    /* ── Grid ── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 20px;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.22s, border-color 0.22s, box-shadow 0.22s;
+      cursor: pointer;
+    }
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: var(--purple);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4), 0 0 0 1px var(--purple);
+    }
+    .card-thumb {
+      width: 100%;
+      aspect-ratio: 16/9;
+      object-fit: cover;
+      background: var(--navy2);
+      display: block;
+    }
+    .card-thumb-video {
+      width: 100%;
+      aspect-ratio: 16/9;
+      background: var(--navy2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 2.5rem;
+    }
+    .card-body { padding: 18px 20px 20px; flex: 1; display: flex; flex-direction: column; }
+    .card-date {
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--teal);
+      margin-bottom: 8px;
+    }
+    .card-title {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--white);
+      margin-bottom: 10px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .card-desc {
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.65;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      flex: 1;
+    }
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .media-badge {
+      font-size: 0.7rem;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: rgba(108,63,197,0.25);
+      color: #a78bfa;
+    }
+    .media-badge.video { background: rgba(45,212,191,0.15); color: var(--teal); }
+    .card-link {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: color 0.15s;
+    }
+    .card-link:hover { color: var(--teal); }
+
+    /* ── Modal ── */
+    .modal-backdrop {
+      display: none;
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(6px);
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      max-width: 720px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      animation: fadeUp 0.25s ease;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .modal-img {
+      width: 100%;
+      max-height: 420px;
+      object-fit: cover;
+      border-radius: 14px 14px 0 0;
+    }
+    .modal-body { padding: 28px 32px 32px; }
+    .modal-date { color: var(--teal); font-size: 0.78rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 10px; }
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: 1.6rem;
+      font-weight: 700;
+      line-height: 1.2;
+      margin-bottom: 16px;
+    }
+    .modal-desc { font-size: 0.9rem; color: #bbb; line-height: 1.75; }
+    .modal-copyright { font-size: 0.78rem; color: var(--muted); margin-top: 16px; font-style: italic; }
+    .modal-close {
+      position: sticky;
+      top: 0;
+      float: right;
+      margin: 16px 16px 0 0;
+      background: rgba(0,0,0,0.5);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 1.1rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: color 0.15s;
+      z-index: 1;
+    }
+    .modal-close:hover { color: var(--white); }
+
+    /* ── Source credit ── */
+    .source-credit {
+      text-align: center;
+      margin-top: 60px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .source-credit a { color: var(--teal); text-decoration: none; }
+    .source-credit a:hover { text-decoration: underline; }
+
+    @media (max-width: 640px) {
+      .grid { grid-template-columns: 1fr; }
+      .modal-body { padding: 20px; }
+      .modal-title { font-size: 1.25rem; }
+    }
+  </style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+
+<div class="shell">
+  <header>
+    <p class="eyebrow">NASA Open API</p>
+    <h1>Cosmos Explorer</h1>
+    <p class="subtitle">Browse NASA's Astronomy Picture of the Day — peer into the universe, one image at a time.</p>
+  </header>
+
+  <div class="controls">
+    <div class="search-wrap">
+      <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" id="searchInput" placeholder="Search titles or descriptions…" />
+    </div>
+    <select id="countSelect">
+      <option value="12">12 pictures</option>
+      <option value="20" selected>20 pictures</option>
+      <option value="30">30 pictures</option>
+      <option value="50">50 pictures</option>
+    </select>
+    <select id="mediaFilter">
+      <option value="all">All media</option>
+      <option value="image">Images only</option>
+      <option value="video">Videos only</option>
+    </select>
+    <button class="btn-fetch" id="fetchBtn">Explore ✦</button>
+  </div>
+
+  <div class="stats-bar">
+    <p class="results-count" id="resultsCount"></p>
+  </div>
+
+  <div id="content"></div>
+
+  <p class="source-credit">Data from <a href="https://api.nasa.gov" target="_blank">NASA Open APIs</a> · APOD endpoint · DEMO_KEY rate limit: 30 req/hour</p>
+</div>
+
+<!-- Modal -->
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal" id="modal">
+    <button class="modal-close" id="modalClose">✕</button>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<script>
+  // ── Star field ──────────────────────────────────────────────
+  const canvas = document.getElementById('stars');
+  const ctx = canvas.getContext('2d');
+  let stars = [];
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = document.body.scrollHeight;
+  }
+  function genStars() {
+    stars = Array.from({ length: 220 }, () => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      r: Math.random() * 1.2 + 0.2,
+      o: Math.random() * 0.6 + 0.15,
+      speed: Math.random() * 0.3 + 0.05,
+      phase: Math.random() * Math.PI * 2
+    }));
+  }
+  function drawStars(t) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    stars.forEach(s => {
+      const pulse = s.o + 0.1 * Math.sin(t * s.speed + s.phase);
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(240,238,248,${pulse})`;
+      ctx.fill();
+    });
+    requestAnimationFrame(drawStars);
+  }
+  window.addEventListener('resize', () => { resizeCanvas(); genStars(); });
+  resizeCanvas(); genStars();
+  requestAnimationFrame(drawStars);
+
+  // ── State ───────────────────────────────────────────────────
+  let allItems = [];
+  let currentItem = null;
+
+  // ── DOM refs ────────────────────────────────────────────────
+  const contentEl    = document.getElementById('content');
+  const searchInput  = document.getElementById('searchInput');
+  const countSelect  = document.getElementById('countSelect');
+  const mediaFilter  = document.getElementById('mediaFilter');
+  const fetchBtn     = document.getElementById('fetchBtn');
+  const resultsCount = document.getElementById('resultsCount');
+  const backdrop     = document.getElementById('modalBackdrop');
+  const modalContent = document.getElementById('modalContent');
+  const modalClose   = document.getElementById('modalClose');
+
+  // ── Helpers ─────────────────────────────────────────────────
+  function setLoading() {
+    resultsCount.innerHTML = '';
+    contentEl.innerHTML = `
+      <div class="loading">
+        <div class="orbit"></div>
+        <p>Reaching into the cosmos…</p>
+      </div>`;
+  }
+
+  function setError(msg) {
+    contentEl.innerHTML = `
+      <div class="error-state">
+        <div class="error-icon">⚠️</div>
+        <h3>Something went wrong</h3>
+        <p>${msg}</p>
+      </div>`;
+    resultsCount.innerHTML = '';
+  }
+
+  function renderGrid(items) {
+    if (!items.length) {
+      contentEl.innerHTML = `
+        <div class="empty-state">
+          <div class="big">🔭</div>
+          <h3>No results found</h3>
+          <p>Try a different search term or clear the filter.</p>
+        </div>`;
+      resultsCount.innerHTML = `<span>0</span> results`;
+      return;
+    }
+    resultsCount.innerHTML = `Showing <span>${items.length}</span> ${items.length === 1 ? 'picture' : 'pictures'}`;
+    contentEl.innerHTML = `<div class="grid">${items.map(cardHTML).join('')}</div>`;
+    document.querySelectorAll('.card').forEach((el, i) => {
+      el.addEventListener('click', () => openModal(items[i]));
+    });
+    // Resize canvas to new body height
+    setTimeout(() => { resizeCanvas(); }, 100);
+  }
+
+  function cardHTML(item) {
+    const isVideo = item.media_type === 'video';
+    const thumb = isVideo
+      ? `<div class="card-thumb-video">▶</div>`
+      : `<img class="card-thumb" src="${item.url}" alt="${escHtml(item.title)}" loading="lazy" onerror="this.style.display='none'" />`;
+    return `
+      <div class="card">
+        ${thumb}
+        <div class="card-body">
+          <p class="card-date">${formatDate(item.date)}</p>
+          <h2 class="card-title">${escHtml(item.title)}</h2>
+          <p class="card-desc">${escHtml(item.explanation)}</p>
+          <div class="card-footer">
+            <span class="media-badge ${isVideo ? 'video' : ''}">${isVideo ? 'Video' : 'Image'}</span>
+            <a class="card-link" href="${item.hdurl || item.url}" target="_blank" rel="noopener" onclick="e=>e.stopPropagation()">
+              Full res
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </a>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function openModal(item) {
+    const isVideo = item.media_type === 'video';
+    const media = isVideo
+      ? `<div style="width:100%;aspect-ratio:16/9;background:#111827;display:flex;align-items:center;justify-content:center;border-radius:14px 14px 0 0;font-size:4rem">▶</div>`
+      : `<img class="modal-img" src="${item.hdurl || item.url}" alt="${escHtml(item.title)}" />`;
+    modalContent.innerHTML = `
+      ${media}
+      <div class="modal-body">
+        <p class="modal-date">${formatDate(item.date)}</p>
+        <h2 class="modal-title">${escHtml(item.title)}</h2>
+        <p class="modal-desc">${escHtml(item.explanation)}</p>
+        ${item.copyright ? `<p class="modal-copyright">© ${escHtml(item.copyright.trim())}</p>` : ''}
+      </div>`;
+    backdrop.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeModal() {
+    backdrop.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function applyFilters() {
+    const q = searchInput.value.trim().toLowerCase();
+    const mf = mediaFilter.value;
+    let items = allItems;
+    if (mf !== 'all') items = items.filter(i => i.media_type === mf);
+    if (q) items = items.filter(i =>
+      i.title.toLowerCase().includes(q) ||
+      i.explanation.toLowerCase().includes(q)
+    );
+    renderGrid(items);
+  }
+
+  function formatDate(d) {
+    const [y, m, day] = d.split('-');
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return `${months[+m - 1]} ${+day}, ${y}`;
+  }
+
+  function escHtml(s = '') {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── Fetch ───────────────────────────────────────────────────
+  async function fetchAPOD() {
+    const count = countSelect.value;
+    fetchBtn.disabled = true;
+    fetchBtn.textContent = 'Loading…';
+    setLoading();
+    searchInput.value = '';
+
+    const url = `https://api.nasa.gov/planetary/apod?api_key=DEMO_KEY&count=${count}`;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error?.message || `HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      allItems = data.sort((a, b) => b.date.localeCompare(a.date));
+      applyFilters();
+    } catch (e) {
+      setError(e.message || 'Could not reach the NASA API. Check your connection and try again.');
+    } finally {
+      fetchBtn.disabled = false;
+      fetchBtn.textContent = 'Explore ✦';
+    }
+  }
+
+  // ── Events ──────────────────────────────────────────────────
+  fetchBtn.addEventListener('click', fetchAPOD);
+  searchInput.addEventListener('input', applyFilters);
+  mediaFilter.addEventListener('change', applyFilters);
+  modalClose.addEventListener('click', closeModal);
+  backdrop.addEventListener('click', e => { if (e.target === backdrop) closeModal(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+  // ── Init ────────────────────────────────────────────────────
+  fetchAPOD();
+</script>
+</body>
+</html>
